@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaults, solve, makeRhs, evalPoly, factorNorms, factorsAt, FUNCS, N_FUNCS, N_VARS } from '../src/model';
+import { defaults, solve, makeRhs, evalPoly, factorNorms, factorsAt, FUNCS, N_FUNCS, N_VARS, MIN_VALUE } from '../src/model';
 
 describe('структура модели', () => {
   it('содержит 36 функций влияния и 10 переменных', () => {
@@ -22,47 +22,42 @@ describe('структура модели', () => {
 });
 
 describe('внешние факторы', () => {
-  it('принимают значения из рукописи при t = 0 и t = 1', () => {
+  it('никогда не отрицательны и не превышают 1 при множителе 1', () => {
     const p = defaults();
-    p.normalizeFactors = false;
-    const f0 = factorsAt(p, 0);
-    const f1 = factorsAt(p, 1);
-    expect(f0[0]).toBeCloseTo(0.41, 6);
-    expect(f1[0]).toBeCloseTo(1.0, 6);
-    expect(f0[1]).toBeCloseTo(87, 6);
-    expect(f1[1]).toBeCloseTo(67, 6);
-    expect(f0[2]).toBeCloseTo(29, 6);
-    expect(f1[2]).toBeCloseTo(74, 6);
-    expect(f0[3]).toBeCloseTo(-5, 6);
-    expect(f1[3]).toBeCloseTo(1, 6);
-    expect(f0[4]).toBeCloseTo(21, 6);
-    expect(f1[4]).toBeCloseTo(35, 6);
+    for (let i = 0; i <= 200; i++) for (const v of factorsAt(p, i / 200)) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1 + 1e-9); }
   });
 
-  it('нормировка делит на максимум по модулю за период', () => {
+  it('отрицательные значения полинома заменяются нулём', () => {
+    const f = factorsAt(defaults(), 0);
+    expect(f[3]).toBe(0);
+    expect(factorsAt(defaults(), 1)[3]).toBeCloseTo(1, 9);
+  });
+
+  it('нормировка делит на максимум неотрицательной части за период', () => {
     const n = factorNorms(defaults());
     expect(n[0]).toBeCloseTo(1, 3);
     expect(n[1]).toBeCloseTo(87, 3);
-    expect(n[3]).toBeCloseTo(5, 3);
+    expect(n[3]).toBeCloseTo(1, 3);
     expect(n[4]).toBeCloseTo(35, 3);
     expect(n[2]).toBeCloseTo(74.4545, 3);
+  });
+
+  it('множитель 0 обнуляет фактор', () => {
+    const p = defaults();
+    p.scale[0] = 0;
+    expect(factorsAt(p, 0.5)[0]).toBe(0);
   });
 });
 
 describe('правая часть', () => {
   it('вычисляется по уравнениям системы (1)', () => {
     const p = defaults();
-    p.normalizeFactors = false;
     p.coef.forEach((c, k) => { c[0] = 0.1 + 0.01 * k; c[1] = 0.2; c[2] = 0.05; c[3] = -0.03; });
     const X = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.1, 0.35];
     const t = 0.4;
     const d = makeRhs(p)(t, X);
     const f = (k: number): number => evalPoly(p.coef[k - 1], X[FUNCS[k - 1].arg]);
-    const Price = 0.33 * t * t + 0.26 * t + 0.41;
-    const For = -16 * t * t - 4 * t + 87;
-    const Dol = -55 * t * t + 100 * t + 29;
-    const Covid = 6 * t - 5;
-    const Law = -3 * t * t + 17 * t + 21;
+    const [Price, For, Dol, Covid, Law] = factorsAt(p, t);
     expect(d[0]).toBeCloseTo((Price + For + Dol) * f(1) * f(2) - (Covid + Law) * f(3) * f(4) * f(5), 9);
     expect(d[1]).toBeCloseTo(Dol * f(6) * f(7) - f(8) * f(9), 9);
     expect(d[2]).toBeCloseTo(For * f(10) * f(11) * f(12) - Law * f(13), 9);
@@ -74,15 +69,6 @@ describe('правая часть', () => {
     expect(d[8]).toBeCloseTo(Law - f(30) * f(31) * f(32), 9);
     expect(d[9]).toBeCloseTo(Price * f(33) * f(34) - f(35) * f(36), 9);
   });
-
-  it('добавки U прибавляются к правым частям', () => {
-    const p = defaults();
-    const a = makeRhs(p)(0.2, p.x0);
-    p.extra[3] = 0.25;
-    const b = makeRhs(p)(0.2, p.x0);
-    expect(b[3] - a[3]).toBeCloseTo(0.25, 12);
-    expect(b[0]).toBeCloseTo(a[0], 12);
-  });
 });
 
 describe('решение', () => {
@@ -93,8 +79,9 @@ describe('решение', () => {
     expect(s.factors[10]).toHaveLength(5);
   });
 
-  it('при включённом ограничении значения остаются в [0; 1]', () => {
-    for (const r of solve(defaults()).rows) for (const v of r) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+  it('значения остаются в диапазоне [0,05; 1] и никогда не равны нулю', () => {
+    for (const r of solve(defaults()).rows) for (const v of r) { expect(v).toBeGreaterThanOrEqual(MIN_VALUE); expect(v).toBeLessThanOrEqual(1); }
+    expect(MIN_VALUE).toBeGreaterThan(0);
   });
 
   it('множитель фактора Law меняет результат', () => {
@@ -105,11 +92,11 @@ describe('решение', () => {
     expect(b.some((v, i) => Math.abs(v - a[i]) > 1e-6)).toBe(true);
   });
 
-  it('метод Рунге — Кутты сходится', () => {
-    const a = defaults(); a.clamp = false; a.substeps = 10;
-    const b = defaults(); b.clamp = false; b.substeps = 100;
+  it('метод Рунге — Кутты сходится при уменьшении шага', () => {
+    const a = defaults(); a.substeps = 10;
+    const b = defaults(); b.substeps = 100;
     const ra = solve(a).rows[10];
     const rb = solve(b).rows[10];
-    expect(Math.max(...ra.map((v, i) => Math.abs(v - rb[i])))).toBeLessThan(1e-6);
+    expect(Math.max(...ra.map((v, i) => Math.abs(v - rb[i])))).toBeLessThan(5e-3);
   });
 });

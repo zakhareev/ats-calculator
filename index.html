@@ -12,7 +12,7 @@
 <div class="wrap">
   <header>
     <h1>Калькулятор авиабезопасности</h1>
-    <p class="lede">Прогноз показателей авиационной транспортной системы методом системной динамики: 10 переменных, 5 внешних факторов и 36 функций влияния f₁–f₃₆ в виде полиномов третьей степени. Коэффициенты можно ввести вручную или рассчитать по статистике.</p>
+    <p class="lede">Прогноз показателей авиационной транспортной системы методом системной динамики: 10 переменных, 5 внешних факторов и 36 функций влияния f₁–f₃₆ в виде полиномов третьей степени. Коэффициенты функций, внешние факторы и начальные значения можно менять.</p>
   </header>
 
   <div class="presets" id="presets" role="group" aria-label="Готовые сценарии"><span class="lbl">Сценарий:</span></div>
@@ -28,7 +28,7 @@
         </div>
         <div class="legend" id="legend" role="group" aria-label="Переменные на графике"></div>
         <div class="chart" id="chart1"></div>
-        <p class="note">Значения нормированы к диапазону от 0 до 1. Наведите курсор на график, чтобы увидеть значения по годам.</p>
+        <p class="note">Значения нормированы к диапазону от 0 до 1 и не опускаются ниже 0,05. Название у каждой линии подписано на самом графике. Наведите курсор на график, чтобы увидеть значения по годам.</p>
       </section>
 
       <section class="card" aria-labelledby="h-slice">
@@ -43,7 +43,7 @@
       <section class="card" aria-labelledby="h-fn">
         <div class="card-head">
           <h2 id="h-fn">Функции влияния f₁–f₃₆</h2>
-          <p>f(X) = c₃X³ + c₂X² + c₁X + c₀</p>
+          <p>f(X) = c₃·X³ + c₂·X² + c₁·X + c₀, где X — нормированное значение переменной-аргумента (от 0 до 1)</p>
         </div>
         <div class="yr"><label for="fnSel">Функция</label><select id="fnSel"></select></div>
         <p class="formula" id="fnFormula"></p>
@@ -55,7 +55,7 @@
       <section class="card" aria-labelledby="h-f">
         <div class="card-head">
           <h2 id="h-f">Внешние факторы</h2>
-          <p>Полиномы времени, с учётом нормировки и множителей</p>
+          <p>Значение от 0 до 1 для каждого года периода</p>
         </div>
         <div class="legend" id="legendF"></div>
         <div class="chart" id="chart2"></div>
@@ -64,26 +64,12 @@
       <section class="card" aria-labelledby="h-t">
         <div class="card-head">
           <h2 id="h-t">Таблица значений</h2>
-          <div class="resetbar"><button class="btn" id="copyCsv" type="button">Скопировать CSV</button></div>
-        </div>
+                  </div>
         <div class="tablewrap"><table id="tbl"></table></div>
-        <textarea class="csvbox" id="csvbox" readonly hidden aria-label="Данные в формате CSV"></textarea>
       </section>
     </main>
 
     <aside class="controls" aria-label="Параметры расчёта">
-      <details class="card" open>
-        <summary><h3>Статистика → функции f₁–f₃₆</h3></summary>
-        <div class="body">
-          <p class="note">Вставьте статистику по годам: 10 столбцов в порядке переменных (при необходимости первым столбцом год). Разделитель — точка с запятой, табуляция или пробел. Каждый ряд делится на свой максимум, X(0) берётся из первой строки, а каждая функция f строится регрессией ряда зависимой переменной на ряд аргумента.</p>
-          <textarea class="statbox" id="statBox" spellcheck="false" aria-label="Статистика по годам"></textarea>
-          <div class="resetbar">
-            <button class="btn" id="statHead" type="button">Вставить заголовок</button>
-            <button class="btn primary" id="statApply" type="button">Построить f₁–f₃₆</button>
-          </div>
-          <p class="note" id="statMsg" role="status"></p>
-        </div>
-      </details>
       <details class="card" open>
         <summary><h3>Внешние факторы F(t)</h3></summary>
         <div class="body" id="ctlF"></div>
@@ -92,21 +78,9 @@
         <summary><h3>Начальные значения X(0)</h3></summary>
         <div class="body" id="ctlX0"></div>
       </details>
-      <details class="card">
+      <details class="card" open>
         <summary><h3>Коэффициенты функций f₁–f₃₆</h3></summary>
         <div class="body" id="ctlCoef"></div>
-      </details>
-      <details class="card">
-        <summary><h3>Прямое воздействие на X</h3></summary>
-        <div class="body" id="ctlU"></div>
-      </details>
-      <details class="card">
-        <summary><h3>Параметры расчёта</h3></summary>
-        <div class="body" id="ctlCalc"></div>
-      </details>
-      <details class="card">
-        <summary><h3>О модели и допущениях</h3></summary>
-        <div class="body about" id="about"></div>
       </details>
       <div class="resetbar"><button class="btn" id="resetAll" type="button">Сбросить всё к исходным значениям</button></div>
     </aside>

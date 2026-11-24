@@ -34,6 +34,5 @@ export const PRESETS: Preset[] = [
   { id: 'price', name: 'Дорогое топливо (Price ×1,3)', set: (p) => { p.scale[0] = 1.3; } },
   { id: 'for', name: 'Больше иностранных ВС (For ×1,3)', set: (p) => { p.scale[1] = 1.3; } },
   { id: 'dol', name: 'Дорогой доллар (Dol ×1,3)', set: (p) => { p.scale[2] = 1.3; } },
-  { id: 'nocovid', name: 'Без влияния Covid (Covid ×0)', set: (p) => { p.scale[3] = 0; } },
-  { id: 'train', name: 'Больше тренировок (Uтрен +0,2)', set: (p) => { p.extra[7] = 0.2; } }
+  { id: 'nocovid', name: 'Без влияния Covid (Covid ×0)', set: (p) => { p.scale[3] = 0; } }
 ];

@@ -6,13 +6,10 @@ export interface FuncMeta { target: number; arg: number }
 export interface Params {
   x0: number[];
   factors: Quad[];
-  normalizeFactors: boolean;
   scale: number[];
-  extra: number[];
   coef: Poly[];
   years: number;
   substeps: number;
-  clamp: boolean;
 }
 
 export interface Solution {
@@ -21,6 +18,7 @@ export interface Solution {
   factors: number[][];
 }
 
+export const MIN_VALUE = 0.05;
 export const N_VARS = 10;
 export const N_FACTORS = 5;
 export const N_FUNCS = 36;
@@ -54,13 +52,10 @@ export function defaults(): Params {
   return {
     x0: [...DEFAULT_X0],
     factors: DEFAULT_FACTORS.map((q) => [...q] as Quad),
-    normalizeFactors: true,
     scale: [1, 1, 1, 1, 1],
-    extra: new Array(N_VARS).fill(0),
     coef: Array.from({ length: N_FUNCS }, () => [...DEFAULT_POLY] as Poly),
     years: 10,
-    substeps: 10,
-    clamp: true
+    substeps: 10
   };
 }
 
@@ -68,18 +63,20 @@ export function evalPoly(c: readonly number[], x: number): number {
   return c[0] + x * (c[1] + x * ((c[2] ?? 0) + x * (c[3] ?? 0)));
 }
 
+const rawFactor = (q: readonly number[], t: number): number => Math.max(0, evalPoly(q, t));
+
 export function factorNorms(p: Params): number[] {
   const out: number[] = [];
   for (let j = 0; j < N_FACTORS; j++) {
     let m = 0;
-    for (let i = 0; i <= 1000; i++) m = Math.max(m, Math.abs(evalPoly(p.factors[j], i / 1000)));
+    for (let i = 0; i <= 1000; i++) m = Math.max(m, rawFactor(p.factors[j], i / 1000));
     out.push(m > 0 ? m : 1);
   }
   return out;
 }
 
 export function factorsAt(p: Params, t: number, norms: number[] = factorNorms(p)): number[] {
-  return p.factors.map((q, j) => (evalPoly(q, t) / (p.normalizeFactors ? norms[j] : 1)) * p.scale[j]);
+  return p.factors.map((q, j) => (rawFactor(q, t) / norms[j]) * p.scale[j]);
 }
 
 export function makeRhs(p: Params): (t: number, X: number[]) => number[] {
@@ -99,7 +96,7 @@ export function makeRhs(p: Params): (t: number, X: number[]) => number[] {
       Law - f(30) * f(31) * f(32),
       Price * f(33) * f(34) - f(35) * f(36)
     ];
-    return d.map((v, i) => v + p.extra[i]);
+    return d;
   };
 }
 
@@ -111,7 +108,7 @@ export function solve(p: Params): Solution {
   const m = Math.max(1, Math.round(p.substeps));
   const n = p.years * m;
   const h = 1 / n;
-  let x = [...p.x0];
+  let x = p.x0.map((v) => Math.min(1, Math.max(MIN_VALUE, v)));
   let t = 0;
   const rows: number[][] = [[...x]];
   for (let s = 0; s < n; s++) {
@@ -121,7 +118,7 @@ export function solve(p: Params): Solution {
     const k4 = rhs(t + h, axpy(x, k3, h));
     x = x.map((v, i) => v + (h / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
     t += h;
-    if (p.clamp) x = x.map((v) => Math.min(1, Math.max(0, v)));
+    x = x.map((v) => Math.min(1, Math.max(MIN_VALUE, v)));
     if ((s + 1) % m === 0) rows.push([...x]);
   }
   const times: number[] = [];

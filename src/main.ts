@@ -1,48 +1,40 @@
 import './style.css';
-import { defaults, solve, FUNCS, N_FUNCS, type Params, type Poly } from './model';
+import { defaults, solve, FUNCS, N_FUNCS, MIN_VALUE, type Params } from './model';
 import { VAR, FAC, PRESETS, sub, type Item } from './data';
 import { $, el, esc, f2 } from './dom';
 import { lineChart, fnChart } from './chart';
-import { fitFromStatistics, parseStatistics, type FitResult } from './stats';
 
 let P: Params = defaults();
-let startYear = 2011;
+const START_YEAR = 2011;
 let activePreset: string | null = 'base';
 const shown: number[] = [0, 1, 6, 7];
 const shownF: number[] = [0, 1, 2, 3, 4];
 let yearIdx = 10;
 let fnIdx = 0;
 let pending = false;
-let csvText = '';
-let fit: FitResult | null = null;
 
 interface Inputs {
   f: HTMLInputElement[][];
   x0: Array<[HTMLInputElement, HTMLOutputElement]>;
-  u: HTMLInputElement[];
   coef: HTMLInputElement[][];
-  startYear: HTMLInputElement;
-  years: HTMLInputElement;
-  substeps: HTMLInputElement;
-  clamp: HTMLInputElement;
-  norm: HTMLInputElement;
 }
-const inputs = { f: [], x0: [], u: [], coef: [] } as unknown as Inputs;
+const inputs = { f: [], x0: [], coef: [] } as unknown as Inputs;
 
 const col = (i: number): string => `var(--s${i + 1})`;
 const num = (v: number): string => String(Math.round(v * 1e6) / 1e6);
 const fmt3 = (v: number): string => (Math.round(v * 1000) / 1000).toString().replace('.', ',').replace('-', '−');
 
-function polyText(c: readonly number[]): string {
-  const terms: string[] = [];
-  const names = ['', 'X', 'X²', 'X³'];
+function polyText(c: readonly number[], arg: string): string {
+  let out = '';
   for (let k = 3; k >= 0; k--) {
     const v = c[k];
+    if (v === 0) continue;
     const a = fmt3(Math.abs(v));
-    const body = k === 0 ? a : `${a}·${names[k]}`;
-    terms.push(terms.length === 0 ? (v < 0 ? '−' : '') + body : (v < 0 ? ' − ' : ' + ') + body);
+    const power = k === 2 ? '²' : k === 3 ? '³' : '';
+    const body = k === 0 ? a : `${a}·${arg}${power}`;
+    out += out === '' ? (v < 0 ? '−' : '') + body : (v < 0 ? ' − ' : ' + ') + body;
   }
-  return terms.join('');
+  return out === '' ? '0' : out;
 }
 
 function numInput(id: string, val: number, min: string, max: string, step: string, onchange: (v: number) => void): HTMLInputElement {
@@ -62,19 +54,14 @@ function numInput(id: string, val: number, min: string, max: string, step: strin
   return i;
 }
 
-function setYearMax(): void {
-  const s = $<HTMLInputElement>('yearSel');
-  s.max = String(P.years);
-  if (yearIdx > P.years) yearIdx = P.years;
-}
-
 function funcLabel(k: number): string {
   return `f${sub(k + 1)}(${VAR[FUNCS[k].arg].s})`;
 }
 
 function buildControls(): void {
   const cf = $('ctlF');
-  cf.appendChild(el('div', { class: 'row4 head' }, '<span>t²</span><span>t</span><span>1</span><span>множитель</span>'));
+  cf.appendChild(el('p', { class: 'note' }, 'Значение фактора в момент t: F(t) = (c₂·t² + c₁·t + c₀) × множитель. Время t идёт от 0 (2011 год) до 1 (2021 год). Отрицательные значения полинома заменяются нулём, затем значение делится на максимум за период, поэтому фактор не бывает отрицательным и лежит в диапазоне от 0 до 1 (при множителе 1).'));
+  cf.appendChild(el('div', { class: 'row4 head' }, '<span>c₂ (при t²)</span><span>c₁ (при t)</span><span>c₀</span><span>множитель</span>'));
   FAC.forEach((fc, j) => {
     const row = el('div', { class: 'row4' });
     row.appendChild(el('label', { title: fc.full }, `<b>${fc.s}</b> ${esc(fc.short)}`));
@@ -91,21 +78,14 @@ function buildControls(): void {
     cf.appendChild(row);
     inputs.f.push([i2, i1, i0, ik]);
   });
-  const nr = el('div', { class: 'checkrow' });
-  const nb = el('input', { type: 'checkbox', id: 'normF' });
-  nb.checked = P.normalizeFactors;
-  nb.addEventListener('change', () => { P.normalizeFactors = nb.checked; markCustom(); schedule(); });
-  nr.append(nb, el('label', { for: 'normF' }, 'Нормировать факторы на максимум за период<small style="display:block;color:var(--muted)">Как и переменные, факторы приводятся к шкале до 1; иначе значения порядка десятков сразу выводят систему за границы</small>'));
-  cf.appendChild(nr);
-  inputs.norm = nb;
-  cf.appendChild(el('p', { class: 'note' }, 'F(t) = (c₂t² + c₁t + c₀) × множитель, где t от 0 (начало периода) до 1 (конец). Значения по умолчанию из рукописи.'));
 
   const cx = $('ctlX0');
+  cx.appendChild(el('p', { class: 'note' }, `Значения переменных в первый год (${START_YEAR}), в нормированной шкале от ${f2(MIN_VALUE)} до 1,00.`));
   VAR.forEach((v, i) => {
     const wrap = el('div', { class: 'sl-wrap' });
     wrap.appendChild(el('label', { for: `x0r${i}`, title: v.full }, `<b>${v.s}</b> ${esc(v.short)}`));
     const line = el('div', { class: 'sl' });
-    const r = el('input', { id: `x0r${i}`, type: 'range', min: '0', max: '1', step: '0.01' });
+    const r = el('input', { id: `x0r${i}`, type: 'range', min: String(MIN_VALUE), max: '1', step: '0.01' });
     const o = el('output', { for: `x0r${i}` });
     r.value = String(P.x0[i]);
     o.textContent = f2(P.x0[i]);
@@ -122,15 +102,16 @@ function buildControls(): void {
   });
 
   const co = $('ctlCoef');
-  co.appendChild(el('p', { class: 'note' }, 'Функция влияния fₖ(X) = c₃X³ + c₂X² + c₁X + c₀. Значения по умолчанию демонстрационные: в материалах задания числовые коэффициенты не приведены, их строят регрессией по статистике (блок выше).'));
-  co.appendChild(el('div', { class: 'row4 head' }, '<span>c₃ (X³)</span><span>c₂ (X²)</span><span>c₁ (X)</span><span>c₀</span>'));
+  co.appendChild(el('p', { class: 'note' }, 'Функция влияния fₖ(X) = c₃·X³ + c₂·X² + c₁·X + c₀. X — нормированное значение переменной-аргумента (от 0 до 1); какая именно переменная подставляется, написано в скобках: например, в f₁(Xстар) вместо X берётся Xстар. Значения по умолчанию демонстрационные: в материалах задания числовые коэффициенты не приведены.'));
+  co.appendChild(el('div', { class: 'row4 head' }, '<span>c₃ (при X³)</span><span>c₂ (при X²)</span><span>c₁ (при X)</span><span>c₀</span>'));
   P.coef.forEach((c, k) => {
     const row = el('div', { class: 'row4' });
-    row.appendChild(el('label', { title: `${VAR[FUNCS[k].target].short} ← ${VAR[FUNCS[k].arg].short}` }, `<b>${funcLabel(k)}</b>`));
+    row.appendChild(el('label', { title: `Аргумент: ${VAR[FUNCS[k].arg].short}. Входит в уравнение для: ${VAR[FUNCS[k].target].short}` },
+      `<b>${funcLabel(k)}</b><small>для ${VAR[FUNCS[k].target].s}</small>`));
     const order = [3, 2, 1, 0];
     const ins = order.map((d) => {
       const inp = numInput(`c${k}_${d}`, c[d], '-1000', '1000', '0.01', (v) => { P.coef[k][d] = v; });
-      inp.setAttribute('aria-label', `c${d} для f${k + 1}`);
+      inp.setAttribute('aria-label', `Коэффициент c${d} функции f${k + 1}`);
       return inp;
     });
     row.append(...ins);
@@ -138,92 +119,11 @@ function buildControls(): void {
     inputs.coef.push([ins[3], ins[2], ins[1], ins[0]]);
   });
 
-  const cu = $('ctlU');
-  cu.appendChild(el('p', { class: 'note' }, 'Добавляет постоянное слагаемое к правой части уравнения: dXᵢ/dt = … + Uᵢ. Положительное значение ускоряет рост переменной, отрицательное замедляет.'));
-  VAR.forEach((v, i) => {
-    const row = el('div', { class: 'row' });
-    row.appendChild(el('label', { for: `u${i}`, title: v.full }, `<b>U${sub(i + 1)}</b> ${esc(v.short)}`));
-    const inp = numInput(`u${i}`, P.extra[i], '-2', '2', '0.05', (x) => { P.extra[i] = x; });
-    row.appendChild(inp);
-    cu.appendChild(row);
-    inputs.u.push(inp);
-  });
-
-  const cc = $('ctlCalc');
-  const r1 = el('div', { class: 'row' });
-  r1.appendChild(el('label', { for: 'startYear' }, 'Первый год периода'));
-  inputs.startYear = numInput('startYear', startYear, '1900', '2100', '1', (v) => { startYear = Math.round(v); });
-  r1.appendChild(inputs.startYear);
-  cc.appendChild(r1);
-  const r2 = el('div', { class: 'row' });
-  r2.appendChild(el('label', { for: 'years' }, 'Длина периода, лет<small>от 3 до 30</small>'));
-  inputs.years = numInput('years', P.years, '3', '30', '1', (v) => { P.years = Math.round(v); setYearMax(); });
-  r2.appendChild(inputs.years);
-  cc.appendChild(r2);
-  const r3 = el('div', { class: 'row' });
-  r3.appendChild(el('label', { for: 'substeps' }, 'Шагов Рунге — Кутты на год<small>от 1 до 100</small>'));
-  inputs.substeps = numInput('substeps', P.substeps, '1', '100', '1', (v) => { P.substeps = Math.round(v); });
-  r3.appendChild(inputs.substeps);
-  cc.appendChild(r3);
-  const r4 = el('div', { class: 'checkrow' });
-  const cb = el('input', { type: 'checkbox', id: 'clamp' });
-  cb.checked = P.clamp;
-  cb.addEventListener('change', () => { P.clamp = cb.checked; markCustom(); schedule(); });
-  r4.append(cb, el('label', { for: 'clamp' }, 'Удерживать значения в диапазоне от 0 до 1<small style="display:block;color:var(--muted)">Переменные нормированы, выход за диапазон не имеет смысла</small>'));
-  cc.appendChild(r4);
-  inputs.clamp = cb;
-
   const sel = $<HTMLSelectElement>('fnSel');
   for (let k = 0; k < N_FUNCS; k++) {
-    const o = el('option', { value: String(k) }, `${funcLabel(k)} → ${VAR[FUNCS[k].target].s}`);
-    sel.appendChild(o);
+    sel.appendChild(el('option', { value: String(k) }, `${funcLabel(k)} — для ${VAR[FUNCS[k].target].s}`));
   }
   sel.addEventListener('change', () => { fnIdx = parseInt(sel.value, 10); schedule(); });
-
-  const dict = (a: Item[]): string => a.map((v) => `<div><b>${v.s}</b><span>${esc(v.full)}</span></div>`).join('');
-  $('about').innerHTML =
-    '<p>Система из десяти дифференциальных уравнений описывает, как внешние факторы и переменные влияют друг на друга. Решение ищется методом Рунге — Кутты 4-го порядка.</p>' +
-    '<pre>dXпроис/dt = (Price+For+Dol)·f₁(Xстар)·f₂(Xнаруш) − (Covid+Law)·f₃(Xнов)·f₄(Xтрен)·f₅(Xконтр)\n' +
-    'dXстар/dt = Dol·f₆(Xпроис)·f₇(Xтех) − f₈(Xбил)·f₉(Xнов)\n' +
-    'dXнаруш/dt = For·f₁₀(Xпроис)·f₁₁(Xчел)·f₁₂(Xповт) − Law·f₁₃(Xтрен)\n' +
-    'dXбил/dt = −(Price+Dol+Covid)·f₁₄(Xпроис)\n' +
-    'dXчел/dt = For·f₁₅(Xнаруш)·f₁₆(Xповт) − Law·f₁₇(Xтрен)\n' +
-    'dXтех/dt = Price·f₁₈(Xстар)·f₁₉(Xповт) − Law·f₂₀(Xнов)·f₂₁(Xконтр)\n' +
-    'dXнов/dt = Law·f₂₂(Xбил)·f₂₃(Xтех)·f₂₄(Xконтр)·f₂₅(Xповт) − (Price+Dol+Covid)\n' +
-    'dXтрен/dt = Law − Covid·f₂₆(Xпроис)·f₂₇(Xнаруш)·f₂₈(Xчел)·f₂₉(Xповт)\n' +
-    'dXконтр/dt = Law − f₃₀(Xпроис)·f₃₁(Xтех)·f₃₂(Xповт)\n' +
-    'dXповт/dt = Price·f₃₃(Xчел)·f₃₄(Xтех) − f₃₅(Xтрен)·f₃₆(Xконтр)</pre>' +
-    '<p><b>Допущения калькулятора</b></p><ul>' +
-    '<li>Время t нормировано: 0 соответствует первому году периода (2011), 1 последнему. Период по умолчанию 10 лет (2011–2021), что согласуется со значениями факторов в рукописи.</li>' +
-    '<li>Каждая функция влияния f — полином третьей степени. Его коэффициенты в материалах задания не приведены, поэтому по умолчанию заданы демонстрационные функции f(X) = 0,3 + 0,4X. Для реального расчёта вставьте статистику по годам: приложение разделит каждый ряд на максимум и построит все 36 полиномов методом наименьших квадратов.</li>' +
-    '<li>Внешние факторы заданы полиномами из рукописи и по умолчанию делятся на максимум за период, чтобы быть сопоставимыми с нормированными переменными.</li>' +
-    '<li>Начальные значения по умолчанию условные (0,5). При загрузке статистики берутся значения первого года.</li>' +
-    '<li>Значения переменных удерживаются в диапазоне от 0 до 1 (можно отключить).</li></ul>' +
-    `<p><b>Обозначения</b></p><div class="dict">${dict(VAR)}${dict(FAC)}</div>`;
-
-  $('statHead').addEventListener('click', () => {
-    const box = $<HTMLTextAreaElement>('statBox');
-    box.value = ['Год'].concat(VAR.map((v) => v.s)).join(';') + '\n' + box.value;
-  });
-  $('statApply').addEventListener('click', applyStatistics);
-}
-
-function applyStatistics(): void {
-  const msg = $('statMsg');
-  const parsed = parseStatistics($<HTMLTextAreaElement>('statBox').value);
-  if (typeof parsed === 'string') { msg.textContent = parsed; return; }
-  const result = fitFromStatistics(parsed);
-  fit = result;
-  P.coef = result.coef.map((c) => [...c] as Poly);
-  P.x0 = result.x0.map((v) => Math.min(1, Math.max(0, v)));
-  const n = parsed.rows.length - 1;
-  if (n >= 3 && n <= 30) { P.years = n; startYear = Math.round(parsed.years[0]); }
-  const worst = Math.min(...result.r2);
-  const mean = result.r2.reduce((s, v) => s + v, 0) / result.r2.length;
-  msg.textContent = `Построено ${N_FUNCS} полиномов по ${parsed.rows.length} годам. R²: среднее ${fmt3(mean)}, минимум ${fmt3(worst)}.`;
-  syncInputs();
-  markCustom();
-  schedule();
 }
 
 function syncInputs(): void {
@@ -233,15 +133,8 @@ function syncInputs(): void {
     inputs.f[j][2].value = num(q[0]);
     inputs.f[j][3].value = num(P.scale[j]);
   });
-  inputs.norm.checked = P.normalizeFactors;
   P.x0.forEach((v, i) => { inputs.x0[i][0].value = String(v); inputs.x0[i][1].textContent = f2(v); });
-  P.extra.forEach((v, i) => { inputs.u[i].value = num(v); });
   P.coef.forEach((c, k) => { for (let d = 0; d < 4; d++) inputs.coef[k][d].value = num(c[d]); });
-  inputs.startYear.value = String(startYear);
-  inputs.years.value = String(P.years);
-  inputs.substeps.value = String(P.substeps);
-  inputs.clamp.checked = P.clamp;
-  setYearMax();
 }
 
 function markPreset(): void {
@@ -256,7 +149,7 @@ function buildPresets(): void {
   for (const pr of PRESETS) {
     const b = el('button', { class: 'chip', type: 'button', 'data-id': pr.id, 'aria-pressed': pr.id === activePreset ? 'true' : 'false' }, esc(pr.name));
     b.addEventListener('click', () => {
-      const keep = { x0: P.x0, factors: P.factors, normalizeFactors: P.normalizeFactors, coef: P.coef, years: P.years, substeps: P.substeps, clamp: P.clamp };
+      const keep = { x0: P.x0, factors: P.factors, coef: P.coef };
       P = Object.assign(defaults(), keep);
       pr.set(P);
       activePreset = pr.id;
@@ -286,32 +179,28 @@ function buildLegend(host: HTMLElement, items: Item[], sel: number[]): void {
 function renderFunctions(): void {
   const c = P.coef[fnIdx];
   const meta = FUNCS[fnIdx];
+  const arg = VAR[meta.arg];
+  const tgt = VAR[meta.target];
   $<HTMLSelectElement>('fnSel').value = String(fnIdx);
-  $('fnFormula').textContent = `${funcLabel(fnIdx)} = ${polyText(c)}`;
-  let pts: Array<{ x: number; y: number }> = [];
-  let note = 'Функция задана коэффициентами из панели параметров.';
-  if (fit) {
-    pts = fit.normalized.map((r) => ({ x: r[meta.arg], y: r[meta.target] }));
-    note = `Точки — нормированная статистика (${VAR[meta.arg].s} по горизонтали, ${VAR[meta.target].s} по вертикали), линия — полином по методу наименьших квадратов, R² = ${fmt3(fit.r2[fnIdx])}.`;
-  }
-  $('fnNote').textContent = note;
-  fnChart($('chartFn'), c, pts, `График функции влияния ${funcLabel(fnIdx)}`);
-  const head = `<thead><tr><th scope="col">f</th><th scope="col">Аргумент</th><th scope="col">Влияет на</th><th scope="col">Полином</th>${fit ? '<th scope="col">R²</th>' : ''}</tr></thead>`;
-  const body = '<tbody>' + P.coef.map((cc, k) =>
-    `<tr${k === fnIdx ? ' class="sel"' : ''}><td>f${sub(k + 1)}</td><td>${VAR[FUNCS[k].arg].s}</td><td>${VAR[FUNCS[k].target].s}</td><td>${polyText(cc)}</td>${fit ? `<td>${fmt3(fit.r2[k])}</td>` : ''}</tr>`).join('') + '</tbody>';
+  $('fnFormula').textContent = `${funcLabel(fnIdx)} = ${polyText(c, arg.s)}`;
+  $('fnNote').textContent = `Здесь X = ${arg.s} (${arg.short}): по горизонтали откладывается его значение от 0 до 1. Результат f${sub(fnIdx + 1)} входит в уравнение для ${tgt.s} (${tgt.short}).`;
+  fnChart($('chartFn'), c, funcLabel(fnIdx), `${arg.s} — значение аргумента X`, `f${sub(fnIdx + 1)}`, `График функции влияния ${funcLabel(fnIdx)}`);
+  const head = '<thead><tr><th scope="col">Функция</th><th scope="col">Что подставляется вместо X</th><th scope="col">Входит в уравнение для</th><th scope="col">Формула</th></tr></thead>';
+  const body = '<tbody>' + P.coef.map((cc, k) => {
+    const a = VAR[FUNCS[k].arg];
+    const t = VAR[FUNCS[k].target];
+    return `<tr${k === fnIdx ? ' class="sel"' : ''}><td>f${sub(k + 1)}</td><td>X = ${a.s}</td><td>${t.s}</td><td>${polyText(cc, a.s)}</td></tr>`;
+  }).join('') + '</tbody>';
   $('fnTbl').innerHTML = head + body;
 }
 
 function render(): void {
   pending = false;
-  const base = Object.assign(defaults(), {
-    x0: P.x0, factors: P.factors, normalizeFactors: P.normalizeFactors, coef: P.coef,
-    years: P.years, substeps: P.substeps, clamp: P.clamp
-  });
+  const base = Object.assign(defaults(), { x0: P.x0, factors: P.factors, coef: P.coef });
   const cur = solve(P);
   const bas = solve(base);
   const same = JSON.stringify(cur.rows) === JSON.stringify(bas.rows);
-  const years = Array.from({ length: P.years + 1 }, (_, i) => String(startYear + i));
+  const years = Array.from({ length: P.years + 1 }, (_, i) => String(START_YEAR + i));
   const last = P.years;
 
   const x1 = cur.rows[last][0];
@@ -332,21 +221,20 @@ function render(): void {
 
   buildLegend($('legend'), VAR, shown);
   lineChart($('chart1'), {
-    x: years, showBase: !same, directLabels: false,
+    x: years, showBase: !same, yTitle: 'Нормированное значение', xTitle: 'Год',
     aria: 'График нормированных значений переменных модели по годам',
     series: shown.map((i) => ({ sym: VAR[i].s, color: col(i), values: cur.rows.map((r) => r[i]), base: bas.rows.map((r) => r[i]) }))
   });
 
   buildLegend($('legendF'), FAC, shownF);
   lineChart($('chart2'), {
-    x: years, showBase: false, directLabels: false, minHi: 1,
+    x: years, showBase: false, minHi: 1, yTitle: 'Значение фактора', xTitle: 'Год',
     aria: 'График внешних факторов по годам',
     series: shownF.map((j) => ({ sym: FAC[j].s, color: col(j), values: cur.factors.map((r) => r[j]) }))
   });
 
   const ys = $<HTMLInputElement>('yearSel');
-  ys.max = String(P.years);
-  ys.value = String(Math.min(yearIdx, P.years));
+  ys.value = String(yearIdx);
   const yi = parseInt(ys.value, 10);
   $('yearOut').textContent = years[yi];
   $('slice').innerHTML = VAR.map((v, i) => {
@@ -366,8 +254,6 @@ function render(): void {
   const tb = '<tbody>' + cur.rows.map((r, k) =>
     `<tr${k === yi ? ' class="sel"' : ''}><td>${years[k]}</td>${r.map((v) => `<td>${f2(v)}</td>`).join('')}</tr>`).join('') + '</tbody>';
   $('tbl').innerHTML = th + tb;
-  csvText = [`Год;${VAR.map((v) => v.s).join(';')}`]
-    .concat(cur.rows.map((r, k) => `${years[k]};${r.map((v) => v.toFixed(4).replace('.', ',')).join(';')}`)).join('\n');
 }
 
 function schedule(): void {
@@ -376,11 +262,8 @@ function schedule(): void {
 
 $('resetAll').addEventListener('click', () => {
   P = defaults();
-  startYear = 2011;
   activePreset = 'base';
   yearIdx = P.years;
-  fit = null;
-  $('statMsg').textContent = '';
   syncInputs();
   markPreset();
   schedule();
@@ -389,20 +272,6 @@ $('resetAll').addEventListener('click', () => {
 $('yearSel').addEventListener('input', function (this: HTMLElement) {
   yearIdx = parseInt((this as HTMLInputElement).value, 10);
   schedule();
-});
-
-$('copyCsv').addEventListener('click', () => {
-  const box = $<HTMLTextAreaElement>('csvbox');
-  const fallback = (): void => { box.value = csvText; box.hidden = false; box.focus(); box.select(); };
-  try {
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(csvText).then(() => {
-        const b = $('copyCsv');
-        b.textContent = 'Скопировано';
-        setTimeout(() => { b.textContent = 'Скопировать CSV'; }, 1500);
-      }, fallback);
-    } else fallback();
-  } catch { fallback(); }
 });
 
 buildControls();

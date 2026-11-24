@@ -97,7 +97,8 @@ button, input, select { font: inherit; color: inherit; }
 .chart { position: relative; width: 100%; }
 .chart svg { display: block; width: 100%; overflow: visible; }
 .chart text { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; }
-.chart .lab { font-family: var(--font-body); font-size: 12px; font-weight: 600; }
+.chart .lab { font-family: var(--font-body); font-size: 12px; font-weight: 600; stroke: var(--surface); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
+.chart .axt { fill: var(--ink-2); font-family: var(--font-body); font-size: 11.5px; }
 .tip {
   position: absolute; top: 8px; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
   padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 20px rgba(10, 20, 35, 0.18); min-width: 170px; z-index: 3;
@@ -135,7 +136,6 @@ tbody tr.sel td { background: var(--accent-soft); }
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
 .btn:hover { border-color: var(--accent); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.csvbox { width: 100%; height: 120px; margin-top: 8px; font-family: var(--font-mono); font-size: 12px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 
 details.card { padding: 0; }
 details.card > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -144,12 +144,6 @@ details.card > summary h3 { margin: 0; }
 details.card > summary::after { content: "+"; font-family: var(--font-mono); color: var(--muted); font-size: 18px; line-height: 1; }
 details.card[open] > summary::after { content: "−"; }
 details.card > .body { padding: 0 16px 16px; display: grid; gap: 10px; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 10px; align-items: center; }
-.row label { font-size: 13.5px; min-width: 0; }
-.row label small { display: block; color: var(--muted); font-size: 12px; }
-.row3 { display: grid; grid-template-columns: minmax(0, 1fr) 74px 74px 74px; gap: 8px; align-items: center; }
-.row3.head { font-size: 12px; color: var(--muted); }
-.row3 label { font-size: 13px; min-width: 0; }
 .num {
   width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 6px; padding: 5px 8px; font-family: var(--font-mono);
   font-size: 13.5px; text-align: right; font-variant-numeric: tabular-nums;
@@ -159,25 +153,16 @@ details.card > .body { padding: 0 16px 16px; display: grid; gap: 10px; }
 .sl output { font-family: var(--font-mono); font-size: 13px; text-align: right; }
 .sl-wrap { display: grid; gap: 2px; }
 .sl-wrap > label { font-size: 13.5px; }
-.checkrow { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
-.checkrow input { margin-top: 3px; accent-color: var(--accent); }
 .coef-list { display: grid; gap: 6px; }
-.about { font-size: 14px; color: var(--ink-2); }
-.about p { margin: 0 0 8px; }
-.about pre { margin: 0 0 10px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; color: var(--ink); }
-.about ul { margin: 0 0 8px; padding-left: 18px; }
-.dict { display: grid; gap: 4px; font-size: 13px; }
-.dict div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
-.dict b { font-family: var(--font-mono); font-weight: 500; }
 .resetbar { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 
-.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; align-items: center; }
-.row4 > label { grid-column: 1 / -1; font-size: 13px; min-width: 0; }
-.row4.head { font-size: 12px; color: var(--muted); }
-.row4.head span { text-align: right; }
-.statbox { width: 100%; height: 150px; font-family: var(--font-mono); font-size: 12px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
 .formula { font-family: var(--font-mono); font-size: 13px; margin: 4px 0 8px; overflow-wrap: anywhere; }
 select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-width: 0; flex: 1; }
 #fnTbl td:nth-child(2), #fnTbl td:nth-child(3), #fnTbl th:nth-child(2), #fnTbl th:nth-child(3) { text-align: left; }
 #fnTbl td:nth-child(4), #fnTbl th:nth-child(4) { text-align: left; }
+.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; align-items: center; }
+.row4 > label { grid-column: 1 / -1; font-size: 13px; min-width: 0; }
+.row4 > label small { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.row4.head { font-size: 12px; color: var(--muted); }
+.row4.head span { text-align: right; }

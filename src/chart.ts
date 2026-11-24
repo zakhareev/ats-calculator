@@ -8,7 +8,8 @@ export interface ChartOpts {
   x: string[];
   series: Series[];
   showBase: boolean;
-  directLabels: boolean;
+  yTitle: string;
+  xTitle: string;
   aria: string;
   minHi?: number;
 }
@@ -24,11 +25,54 @@ function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<strin
   return e;
 }
 
+
+interface Box { x0: number; y0: number; x1: number; y1: number }
+const hit = (a: Box, b: Box): boolean => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
+function placeLabels(o: ChartOpts, X: (i: number) => number, Y: (v: number) => number, area: Box): Array<{ x: number; y: number }> {
+  const n = o.x.length;
+  const placed: Box[] = [];
+  const dots: Array<{ x: number; y: number; s: number }> = [];
+  o.series.forEach((s, q) => {
+    for (let i = 0; i < n - 1; i++) {
+      for (let k = 0; k < 6; k++) {
+        const u = i + k / 6;
+        const a = s.values[i];
+        const b = s.values[i + 1];
+        dots.push({ x: X(u), y: Y(a + ((b - a) * k) / 6), s: q });
+      }
+    }
+    dots.push({ x: X(n - 1), y: Y(s.values[n - 1]), s: q });
+  });
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(a - 0.55 * (n - 1)) - Math.abs(b - 0.55 * (n - 1)));
+  return o.series.map((s, q) => {
+    const w = s.sym.length * 7 + 8;
+    let best = { x: X(order[0]), y: Y(s.values[order[0]]) - 8, score: Infinity };
+    for (const i of order) {
+      for (const dy of [-8, 18]) {
+        const cx = Math.min(area.x1 - w / 2, Math.max(area.x0 + w / 2, X(i)));
+        const cy = Y(s.values[i]) + dy;
+        const box: Box = { x0: cx - w / 2, y0: cy - 12, x1: cx + w / 2, y1: cy + 3 };
+        let score = 0;
+        if (box.y0 < area.y0 || box.y1 > area.y1) score += 100;
+        for (const p of placed) if (hit(box, p)) score += 50;
+        for (const d of dots) if (d.s !== q && d.x >= box.x0 && d.x <= box.x1 && d.y >= box.y0 && d.y <= box.y1) score += 3;
+        score += Math.abs(dy) > 10 ? 1 : 0;
+        if (score < best.score) best = { x: cx, y: cy, score };
+        if (score === 0) break;
+      }
+      if (best.score === 0) break;
+    }
+    placed.push({ x0: best.x - w / 2, y0: best.y - 12, x1: best.x + w / 2, y1: best.y + 3 });
+    return { x: best.x, y: best.y };
+  });
+}
+
 export function lineChart(host: HTMLElement, o: ChartOpts): void {
   host.innerHTML = '';
   const W = Math.max(280, host.clientWidth || 600);
   const H = W < 520 ? 250 : 320;
-  const m = { l: 40, r: o.directLabels ? 46 : 16, t: 12, b: 28 };
+  const m = { l: 40, r: 16, t: 26, b: 40 };
   const pw = W - m.l - m.r;
   const ph = H - m.t - m.b;
   const n = o.x.length;
@@ -60,7 +104,7 @@ export function lineChart(host: HTMLElement, o: ChartOpts): void {
   for (let i = 0; i < n; i++) {
     if (i % every !== 0 && i !== n - 1) continue;
     if (i !== n - 1 && n - 1 - i < every / 2) continue;
-    const tx = svgEl('text', { x: X(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' });
+    const tx = svgEl('text', { x: X(i), y: H - 20, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' });
     tx.textContent = o.x[i];
     g.appendChild(tx);
   }
@@ -74,16 +118,19 @@ export function lineChart(host: HTMLElement, o: ChartOpts): void {
     g.appendChild(svgEl('path', { d: path(s.values), fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
     g.appendChild(svgEl('circle', { cx: X(n - 1), cy: Y(s.values[n - 1]), r: 4, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2 }));
   }
-  if (o.directLabels) {
-    const labs = o.series.map((s) => ({ y: Y(s.values[n - 1]), s })).sort((a, b) => a.y - b.y);
-    for (let k = 1; k < labs.length; k++) if (labs[k].y - labs[k - 1].y < 13) labs[k].y = labs[k - 1].y + 13;
-    for (const l of labs) {
-      const tt = svgEl('text', { x: X(n - 1) + 10, y: l.y + 4, class: 'lab' });
-      tt.style.fill = l.s.color;
-      tt.textContent = l.s.sym;
-      g.appendChild(tt);
-    }
-  }
+  const spots = placeLabels(o, X, Y, { x0: m.l, y0: m.t - 4, x1: m.l + pw, y1: m.t + ph });
+  o.series.forEach((s, q) => {
+    const tt = svgEl('text', { x: spots[q].x, y: spots[q].y, 'text-anchor': 'middle', class: 'lab' });
+    tt.style.fill = s.color;
+    tt.textContent = s.sym;
+    g.appendChild(tt);
+  });
+  const yt = svgEl('text', { x: m.l - 34, y: 12, class: 'axt' });
+  yt.textContent = o.yTitle;
+  g.appendChild(yt);
+  const xt = svgEl('text', { x: m.l + pw / 2, y: H - 2, 'text-anchor': 'middle', class: 'axt' });
+  xt.textContent = o.xTitle;
+  g.appendChild(xt);
   const hv = svgEl('g', { visibility: 'hidden' });
   const vline = svgEl('line', { y1: m.t, y2: m.t + ph, stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '3 3' });
   hv.appendChild(vline);
@@ -127,16 +174,16 @@ export function lineChart(host: HTMLElement, o: ChartOpts): void {
   hit.addEventListener('pointerleave', leave);
 }
 
-export function fnChart(host: HTMLElement, coef: Poly, points: Array<{ x: number; y: number }>, aria: string): void {
+export function fnChart(host: HTMLElement, coef: Poly, name: string, xTitle: string, yTitle: string, aria: string): void {
   host.innerHTML = '';
   const W = Math.max(280, host.clientWidth || 600);
-  const H = W < 520 ? 230 : 280;
-  const m = { l: 40, r: 16, t: 12, b: 30 };
+  const H = W < 520 ? 250 : 300;
+  const m = { l: 40, r: 16, t: 26, b: 40 };
   const pw = W - m.l - m.r;
   const ph = H - m.t - m.b;
   const curve: Array<{ x: number; y: number }> = [];
   for (let i = 0; i <= 40; i++) curve.push({ x: i / 40, y: evalPoly(coef, i / 40) });
-  const all = curve.concat(points).map((q) => q.y);
+  const all = curve.map((q) => q.y);
   let lo = Math.min(0, ...all);
   let hi = Math.max(1, ...all);
   lo = Math.floor(lo * 4) / 4;
@@ -151,14 +198,22 @@ export function fnChart(host: HTMLElement, coef: Poly, points: Array<{ x: number
     svg.appendChild(t);
   }
   for (let i = 0; i <= 4; i++) {
-    const t = svgEl('text', { x: X(i / 4), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === 4 ? 'end' : 'middle' });
+    const t = svgEl('text', { x: X(i / 4), y: H - 20, 'text-anchor': i === 0 ? 'start' : i === 4 ? 'end' : 'middle' });
     t.textContent = (i / 4).toString().replace('.', ',');
     svg.appendChild(t);
   }
   const d = curve.map((q, i) => `${i ? 'L' : 'M'}${X(q.x).toFixed(1)} ${Y(q.y).toFixed(1)}`).join(' ');
   svg.appendChild(svgEl('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.4, 'stroke-linejoin': 'round' }));
-  for (const q of points) {
-    svg.appendChild(svgEl('circle', { cx: X(q.x), cy: Y(q.y), r: 4, fill: 'var(--s2)', stroke: 'var(--surface)', 'stroke-width': 1.5 }));
-  }
+  const mid = curve[24];
+  const lab = svgEl('text', { x: X(mid.x), y: Math.max(m.t + 8, Y(mid.y) - 9), 'text-anchor': 'middle', class: 'lab' });
+  lab.style.fill = 'var(--accent)';
+  lab.textContent = name;
+  svg.appendChild(lab);
+  const yt = svgEl('text', { x: m.l - 34, y: 12, class: 'axt' });
+  yt.textContent = yTitle;
+  svg.appendChild(yt);
+  const xt = svgEl('text', { x: m.l + pw / 2, y: H - 2, 'text-anchor': 'middle', class: 'axt' });
+  xt.textContent = xTitle;
+  svg.appendChild(xt);
   host.appendChild(svg);
 }
