@@ -1,5 +1,5 @@
 import './style.css';
-import { defaults, solve, FUNCS, N_FUNCS, MIN_VALUE, type Params } from './model';
+import { defaults, randomParams, solve, FUNCS, N_FUNCS, X0_RANGE, clampX0, type Params } from './model';
 import { VAR, FAC, PRESETS, sub, type Item } from './data';
 import { $, el, esc, f2 } from './dom';
 import { lineChart, fnChart } from './chart';
@@ -17,8 +17,9 @@ interface Inputs {
   f: HTMLInputElement[][];
   x0: Array<[HTMLInputElement, HTMLOutputElement]>;
   coef: HTMLInputElement[][];
+  k: HTMLInputElement[];
 }
-const inputs = { f: [], x0: [], coef: [] } as unknown as Inputs;
+const inputs = { f: [], x0: [], coef: [], k: [] } as unknown as Inputs;
 
 const col = (i: number): string => `var(--s${i + 1})`;
 const num = (v: number): string => String(Math.round(v * 1e6) / 1e6);
@@ -51,6 +52,8 @@ function numInput(id: string, val: number, min: string, max: string, step: strin
     markCustom();
     schedule();
   });
+  // On commit (blur/Enter) show what the model actually uses: clamped value, or the last valid one if empty/invalid.
+  i.addEventListener('change', syncInputs);
   return i;
 }
 
@@ -80,17 +83,17 @@ function buildControls(): void {
   });
 
   const cx = $('ctlX0');
-  cx.appendChild(el('p', { class: 'note' }, `Значения переменных в первый год (${START_YEAR}), в нормированной шкале от ${f2(MIN_VALUE)} до 1,00.`));
+  cx.appendChild(el('p', { class: 'note' }, `Значения переменных в первый год (${START_YEAR}), в нормированной шкале, строго внутри границ: от ${f2(X0_RANGE[0])} до ${f2(X0_RANGE[1])}.`));
   VAR.forEach((v, i) => {
     const wrap = el('div', { class: 'sl-wrap' });
     wrap.appendChild(el('label', { for: `x0r${i}`, title: v.full }, `<b>${v.s}</b> ${esc(v.short)}`));
     const line = el('div', { class: 'sl' });
-    const r = el('input', { id: `x0r${i}`, type: 'range', min: String(MIN_VALUE), max: '1', step: '0.01' });
+    const r = el('input', { id: `x0r${i}`, type: 'range', min: String(X0_RANGE[0]), max: String(X0_RANGE[1]), step: '0.01' });
     const o = el('output', { for: `x0r${i}` });
     r.value = String(P.x0[i]);
     o.textContent = f2(P.x0[i]);
     r.addEventListener('input', () => {
-      P.x0[i] = parseFloat(r.value);
+      P.x0[i] = clampX0(parseFloat(r.value));
       o.textContent = f2(P.x0[i]);
       markCustom();
       schedule();
@@ -99,6 +102,19 @@ function buildControls(): void {
     wrap.appendChild(line);
     cx.appendChild(wrap);
     inputs.x0.push([r, o]);
+  });
+
+  const ck = $('ctlK');
+  ck.appendChild(el('p', { class: 'note' }, 'Коэффициенты при слагаемых, которые зависят только от внешних факторов: в уравнениях нет постоянных чисел.'));
+  const K_TERMS = ['k₁ · (Price + Dol + Covid) в dXнов/dt', 'k₂ · Law в dXтрен/dt', 'k₃ · Law в dXконтр/dt'];
+  K_TERMS.forEach((txt, j) => {
+    const row = el('div', { class: 'row4' });
+    row.appendChild(el('label', {}, `<b>k${sub(j + 1)}</b><small>${esc(txt)}</small>`));
+    const ik = numInput(`k${j}`, P.k[j], '0', '10', '0.05', (v) => { P.k[j] = v; });
+    ik.setAttribute('aria-label', `Коэффициент k${j + 1}`);
+    row.appendChild(ik);
+    ck.appendChild(row);
+    inputs.k.push(ik);
   });
 
   const co = $('ctlCoef');
@@ -135,6 +151,7 @@ function syncInputs(): void {
   });
   P.x0.forEach((v, i) => { inputs.x0[i][0].value = String(v); inputs.x0[i][1].textContent = f2(v); });
   P.coef.forEach((c, k) => { for (let d = 0; d < 4; d++) inputs.coef[k][d].value = num(c[d]); });
+  P.k.forEach((v, j) => { inputs.k[j].value = num(v); });
 }
 
 function markPreset(): void {
@@ -149,7 +166,7 @@ function buildPresets(): void {
   for (const pr of PRESETS) {
     const b = el('button', { class: 'chip', type: 'button', 'data-id': pr.id, 'aria-pressed': pr.id === activePreset ? 'true' : 'false' }, esc(pr.name));
     b.addEventListener('click', () => {
-      const keep = { x0: P.x0, factors: P.factors, coef: P.coef };
+      const keep = { x0: P.x0, factors: P.factors, coef: P.coef, k: P.k };
       P = Object.assign(defaults(), keep);
       pr.set(P);
       activePreset = pr.id;
@@ -196,7 +213,7 @@ function renderFunctions(): void {
 
 function render(): void {
   pending = false;
-  const base = Object.assign(defaults(), { x0: P.x0, factors: P.factors, coef: P.coef });
+  const base = Object.assign(defaults(), { x0: P.x0, factors: P.factors, coef: P.coef, k: P.k });
   const cur = solve(P);
   const bas = solve(base);
   const same = JSON.stringify(cur.rows) === JSON.stringify(bas.rows);
@@ -264,6 +281,14 @@ $('resetAll').addEventListener('click', () => {
   P = defaults();
   activePreset = 'base';
   yearIdx = P.years;
+  syncInputs();
+  markPreset();
+  schedule();
+});
+
+$('randomAll').addEventListener('click', () => {
+  P = randomParams();
+  activePreset = null;
   syncInputs();
   markPreset();
   schedule();

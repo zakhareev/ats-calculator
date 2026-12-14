@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Калькулятор авиабезопасности</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -28,7 +29,7 @@
         </div>
         <div class="legend" id="legend" role="group" aria-label="Переменные на графике"></div>
         <div class="chart" id="chart1"></div>
-        <p class="note">Значения нормированы к диапазону от 0 до 1 и не опускаются ниже 0,05. Название у каждой линии подписано на самом графике. Наведите курсор на график, чтобы увидеть значения по годам.</p>
+        <p class="note">Значения нормированы к диапазону от 0 до 1 и не опускаются ниже 0,05: у границ рост и спад плавно замедляются. Название у каждой линии подписано на самом графике. Наведите курсор на график, чтобы увидеть значения по годам.</p>
       </section>
 
       <section class="card" aria-labelledby="h-slice">
@@ -70,6 +71,7 @@
     </main>
 
     <aside class="controls" aria-label="Параметры расчёта">
+      <div class="resetbar"><button class="btn" id="randomAll" type="button">Заполнить случайными значениями</button><button class="btn" id="resetAll" type="button">Сбросить всё к исходным значениям</button></div>
       <details class="card" open>
         <summary><h3>Внешние факторы F(t)</h3></summary>
         <div class="body" id="ctlF"></div>
@@ -79,10 +81,13 @@
         <div class="body" id="ctlX0"></div>
       </details>
       <details class="card" open>
+        <summary><h3>Коэффициенты k₁–k₃</h3></summary>
+        <div class="body" id="ctlK"></div>
+      </details>
+      <details class="card" open>
         <summary><h3>Коэффициенты функций f₁–f₃₆</h3></summary>
         <div class="body" id="ctlCoef"></div>
       </details>
-      <div class="resetbar"><button class="btn" id="resetAll" type="button">Сбросить всё к исходным значениям</button></div>
     </aside>
   </div>
 </div>

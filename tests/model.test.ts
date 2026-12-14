@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaults, solve, makeRhs, evalPoly, factorNorms, factorsAt, FUNCS, N_FUNCS, N_VARS, MIN_VALUE } from '../src/model';
+import { defaults, solve, makeRhs, evalPoly, factorNorms, factorsAt, FUNCS, N_FUNCS, N_VARS, MIN_VALUE, randomParams, RANDOM_RANGES, X0_RANGE } from '../src/model';
 
 describe('структура модели', () => {
   it('содержит 36 функций влияния и 10 переменных', () => {
@@ -28,9 +28,10 @@ describe('внешние факторы', () => {
   });
 
   it('отрицательные значения полинома заменяются нулём', () => {
-    const f = factorsAt(defaults(), 0);
-    expect(f[3]).toBe(0);
-    expect(factorsAt(defaults(), 1)[3]).toBeCloseTo(1, 9);
+    const p = defaults();
+    p.factors[3] = [-5, 6, 0];
+    expect(factorsAt(p, 0)[3]).toBe(0);
+    expect(factorsAt(p, 1)[3]).toBeCloseTo(1, 9);
   });
 
   it('нормировка делит на максимум неотрицательной части за период', () => {
@@ -57,17 +58,23 @@ describe('правая часть', () => {
     const t = 0.4;
     const d = makeRhs(p)(t, X);
     const f = (k: number): number => evalPoly(p.coef[k - 1], X[FUNCS[k - 1].arg]);
+    p.k = [1.2, 0.7, 0.9];
+    const d2 = makeRhs(p)(t, X);
     const [Price, For, Dol, Covid, Law] = factorsAt(p, t);
-    expect(d[0]).toBeCloseTo((Price + For + Dol) * f(1) * f(2) - (Covid + Law) * f(3) * f(4) * f(5), 9);
-    expect(d[1]).toBeCloseTo(Dol * f(6) * f(7) - f(8) * f(9), 9);
-    expect(d[2]).toBeCloseTo(For * f(10) * f(11) * f(12) - Law * f(13), 9);
-    expect(d[3]).toBeCloseTo(-(Price + Dol + Covid) * f(14), 9);
-    expect(d[4]).toBeCloseTo(For * f(15) * f(16) - Law * f(17), 9);
-    expect(d[5]).toBeCloseTo(Price * f(18) * f(19) - Law * f(20) * f(21), 9);
-    expect(d[6]).toBeCloseTo(Law * f(22) * f(23) * f(24) * f(25) - (Price + Dol + Covid), 9);
-    expect(d[7]).toBeCloseTo(Law - Covid * f(26) * f(27) * f(28) * f(29), 9);
-    expect(d[8]).toBeCloseTo(Law - f(30) * f(31) * f(32), 9);
-    expect(d[9]).toBeCloseTo(Price * f(33) * f(34) - f(35) * f(36), 9);
+    const b = (g: number, i: number): number => g * (g > 0 ? 1 - X[i] : X[i] - MIN_VALUE);
+    expect(d2[6]).toBeCloseTo(b(Law * f(22) * f(23) * f(24) * f(25) - 1.2 * (Price + Dol + Covid), 6), 9);
+    expect(d2[7]).toBeCloseTo(b(0.7 * Law - Covid * f(26) * f(27) * f(28) * f(29), 7), 9);
+    expect(d2[8]).toBeCloseTo(b(0.9 * Law - f(30) * f(31) * f(32), 8), 9);
+    expect(d[0]).toBeCloseTo(b((Price + For + Dol) * f(1) * f(2) - (Covid + Law) * f(3) * f(4) * f(5), 0), 9);
+    expect(d[1]).toBeCloseTo(b(Dol * f(6) * f(7) - f(8) * f(9), 1), 9);
+    expect(d[2]).toBeCloseTo(b(For * f(10) * f(11) * f(12) - Law * f(13), 2), 9);
+    expect(d[3]).toBeCloseTo(b(-(Price + Dol + Covid) * f(14), 3), 9);
+    expect(d[4]).toBeCloseTo(b(For * f(15) * f(16) - Law * f(17), 4), 9);
+    expect(d[5]).toBeCloseTo(b(Price * f(18) * f(19) - Law * f(20) * f(21), 5), 9);
+    expect(d[6]).toBeCloseTo(b(Law * f(22) * f(23) * f(24) * f(25) - (Price + Dol + Covid), 6), 9);
+    expect(d[7]).toBeCloseTo(b(Law - Covid * f(26) * f(27) * f(28) * f(29), 7), 9);
+    expect(d[8]).toBeCloseTo(b(Law - f(30) * f(31) * f(32), 8), 9);
+    expect(d[9]).toBeCloseTo(b(Price * f(33) * f(34) - f(35) * f(36), 9), 9);
   });
 });
 
@@ -90,6 +97,38 @@ describe('решение', () => {
     p.scale[4] = 1.3;
     const b = solve(p).rows[10];
     expect(b.some((v, i) => Math.abs(v - a[i]) > 1e-6)).toBe(true);
+  });
+
+  it('ни одна переменная не застывает: базовые значения и 3 случайных заполнения', () => {
+    let seed = 7;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const p of [defaults(), randomParams(rnd), randomParams(rnd), randomParams(rnd)]) {
+      const rows = solve(p).rows;
+      for (let i = 0; i < N_VARS; i++) for (let y = 1; y < rows.length; y++) expect(rows[y][i]).not.toBe(rows[y - 1][i]);
+    }
+  });
+
+  it('X(0) на границе или за ней сдвигается строго внутрь (0,05; 1)', () => {
+    const p = defaults();
+    p.x0 = [0, 0.05, 1, 2, 0.05, 1, 0.5, 0.5, 0.5, 0.5];
+    const r0 = solve(p).rows[0];
+    for (const v of r0) { expect(v).toBeGreaterThan(MIN_VALUE); expect(v).toBeLessThan(1); }
+    expect(r0[1]).toBe(X0_RANGE[0]);
+    expect(r0[2]).toBe(X0_RANGE[1]);
+  });
+
+  it('случайные значения лежат в заданных диапазонах, решение остаётся в [0,05; 1]', () => {
+    let seed = 1;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let n = 0; n < 200; n++) {
+      const p = randomParams(rnd);
+      for (const v of p.x0) { expect(v).toBeGreaterThanOrEqual(RANDOM_RANGES.x0[0]); expect(v).toBeLessThanOrEqual(RANDOM_RANGES.x0[1]); }
+      for (const v of p.x0) { expect(v).toBeGreaterThan(MIN_VALUE); expect(v).toBeLessThan(1); }
+      p.coef.forEach((c) => c.forEach((v, d) => { expect(v).toBeGreaterThanOrEqual(RANDOM_RANGES.coef[d][0]); expect(v).toBeLessThanOrEqual(RANDOM_RANGES.coef[d][1]); }));
+      for (const r of solve(p).rows) for (const v of r) { expect(Number.isFinite(v)).toBe(true); expect(v).toBeGreaterThanOrEqual(MIN_VALUE); expect(v).toBeLessThanOrEqual(1); }
+      // worst case 0.1/2.5×0.5 = 0.02: every factor is > 0 over the whole period, so none stays at 0
+      for (let i = 0; i <= 100; i++) for (const v of factorsAt(p, i / 100)) expect(v).toBeGreaterThanOrEqual(0.02);
+    }
   });
 
   it('метод Рунге — Кутты сходится при уменьшении шага', () => {
