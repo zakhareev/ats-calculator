@@ -19,9 +19,7 @@ export interface Solution {
   factors: number[][];
 }
 
-export const MIN_VALUE = 0.05;
-// X(0) strictly inside (MIN_VALUE, 1): at a bound the soft-bound factor is 0 and the variable would freeze.
-export const X0_RANGE: readonly [number, number] = [0.06, 0.99];
+export const X0_RANGE: readonly [number, number] = [0.01, 0.99];
 export const clampX0 = (v: number): number => Math.min(X0_RANGE[1], Math.max(X0_RANGE[0], v));
 export const N_VARS = 10;
 export const N_FACTORS = 5;
@@ -48,7 +46,20 @@ export const DEFAULT_FACTORS: readonly Quad[] = [
   [21, 17, -3]
 ];
 
-export const DEFAULT_POLY: Poly = [0.3, 0.4, 0, 0];
+const STRONG: Poly = [0.7, 0.5, 0, 0];
+const WEAK: Poly = [0.3, 0.2, 0, 0];
+const MID: Poly = [0.6, 0.4, 0, 0];
+const STRONG_FUNCS = [6, 7, 18, 19];
+const WEAK_FUNCS = [8, 9, 20, 21, 35, 36];
+const MID_FUNCS = [1, 2, 33, 34];
+
+export function defaultPoly(k: number): Poly {
+  const n = k - 1;
+  if (STRONG_FUNCS.includes(k)) return [...STRONG];
+  if (WEAK_FUNCS.includes(k)) return [...WEAK];
+  if (MID_FUNCS.includes(k)) return [...MID];
+  return [0.25 + 0.03 * ((n * 5) % 7), 0.15 + 0.07 * ((n * 3) % 7), 0, 0];
+}
 
 export const DEFAULT_X0: readonly number[] = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
 
@@ -57,7 +68,7 @@ export function defaults(): Params {
     x0: [...DEFAULT_X0],
     factors: DEFAULT_FACTORS.map((q) => [...q] as Quad),
     scale: [1, 1, 1, 1, 1],
-    coef: Array.from({ length: N_FUNCS }, () => [...DEFAULT_POLY] as Poly),
+    coef: Array.from({ length: N_FUNCS }, (_, i) => defaultPoly(i + 1)),
     k: [1, 1, 1],
     years: 10,
     substeps: 10
@@ -87,7 +98,7 @@ export function factorsAt(p: Params, t: number, norms: number[] = factorNorms(p)
 export function makeRhs(p: Params): (t: number, X: number[]) => number[] {
   const norms = factorNorms(p);
   return (t, X) => {
-    const f = (k: number): number => evalPoly(p.coef[k - 1], X[FUNCS[k - 1].arg]);
+    const f = (k: number): number => Math.max(0, evalPoly(p.coef[k - 1], X[FUNCS[k - 1].arg]));
     const [Price, For, Dol, Covid, Law] = factorsAt(p, t, norms);
     const d = [
       (Price + For + Dol) * f(1) * f(2) - (Covid + Law) * f(3) * f(4) * f(5),
@@ -101,8 +112,7 @@ export function makeRhs(p: Params): (t: number, X: number[]) => number[] {
       p.k[2] * Law - f(30) * f(31) * f(32),
       Price * f(33) * f(34) - f(35) * f(36)
     ];
-    // Soft bound: growth slows near 1, decline slows near MIN_VALUE, so no variable freezes at a bound.
-    return d.map((g, i) => g * (g > 0 ? 1 - X[i] : X[i] - MIN_VALUE));
+    return d.map((g, i) => g * (g > 0 ? 1 - X[i] : X[i]));
   };
 }
 
@@ -124,7 +134,6 @@ export function solve(p: Params): Solution {
     const k4 = rhs(t + h, axpy(x, k3, h));
     x = x.map((v, i) => v + (h / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
     t += h;
-    x = x.map((v) => Math.min(1, Math.max(MIN_VALUE, v))); // safety net only: the soft bound keeps x inside
     if ((s + 1) % m === 0) rows.push([...x]);
   }
   const times: number[] = [];
@@ -137,14 +146,11 @@ export function solve(p: Params): Solution {
 }
 
 type Range = [number, number];
-
-// Ranges for «Заполнить случайными значениями»: factor polynomials stay positive on t∈[0,1]
-// (c₀ ≥ 0.2, c₁ ≥ −0.1, c₂ ≥ 0), and influence functions stay small so products of f do not explode.
 export const RANDOM_RANGES = {
   x0: [0.2, 0.8] as Range,
   factor: [[0.2, 1], [-0.1, 1], [0, 0.5]] as Range[],
   scale: [0.5, 1.5] as Range,
-  coef: [[0.1, 0.5], [0, 0.5], [-0.2, 0.2], [-0.1, 0.1]] as Range[],
+  coef: [[0.1, 0.5], [0, 0.5], [-0.05, 0.2], [-0.05, 0.05]] as Range[],
   k: [0.5, 1.5] as Range
 };
 
