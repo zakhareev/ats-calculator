@@ -52,7 +52,6 @@ function numInput(id: string, val: number, min: string, max: string, step: strin
     markCustom();
     schedule();
   });
-  // On commit (blur/Enter) show what the model actually uses: clamped value, or the last valid one if empty/invalid.
   i.addEventListener('change', syncInputs);
   return i;
 }
@@ -83,7 +82,7 @@ function buildControls(): void {
   });
 
   const cx = $('ctlX0');
-  cx.appendChild(el('p', { class: 'note' }, `Значения переменных в первый год (${START_YEAR}), в нормированной шкале, строго внутри границ: от ${f2(X0_RANGE[0])} до ${f2(X0_RANGE[1])}.`));
+  cx.appendChild(el('p', { class: 'note' }, `Значения переменных в первый год (${START_YEAR}).`));
   VAR.forEach((v, i) => {
     const wrap = el('div', { class: 'sl-wrap' });
     wrap.appendChild(el('label', { for: `x0r${i}`, title: v.full }, `<b>${v.s}</b> ${esc(v.short)}`));
@@ -118,7 +117,7 @@ function buildControls(): void {
   });
 
   const co = $('ctlCoef');
-  co.appendChild(el('p', { class: 'note' }, 'Функция влияния fₖ(X) = c₃·X³ + c₂·X² + c₁·X + c₀. X — нормированное значение переменной-аргумента (от 0 до 1); какая именно переменная подставляется, написано в скобках: например, в f₁(Xстар) вместо X берётся Xстар. Значения по умолчанию демонстрационные: в материалах задания числовые коэффициенты не приведены.'));
+  co.appendChild(el('p', { class: 'note' }, 'Функция влияния fₖ(X) = c₃·X³ + c₂·X² + c₁·X + c₀. X — нормированное значение переменной-аргумента (от 0 до 1); какая именно переменная подставляется, написано в скобках: например, в f₁(Xстар) вместо X берётся Xстар.'));
   co.appendChild(el('div', { class: 'row4 head' }, '<span>c₃ (при X³)</span><span>c₂ (при X²)</span><span>c₁ (при X)</span><span>c₀</span>'));
   P.coef.forEach((c, k) => {
     const row = el('div', { class: 'row4' });
@@ -192,7 +191,7 @@ function buildLegend(host: HTMLElement, items: Item[], sel: number[]): void {
     host.appendChild(b);
   });
 }
-
+ 
 function renderFunctions(): void {
   const c = P.coef[fnIdx];
   const meta = FUNCS[fnIdx];

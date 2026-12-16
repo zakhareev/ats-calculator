@@ -182,7 +182,7 @@ export function fnChart(host: HTMLElement, coef: Poly, name: string, xTitle: str
   const pw = W - m.l - m.r;
   const ph = H - m.t - m.b;
   const curve: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i <= 40; i++) curve.push({ x: i / 40, y: evalPoly(coef, i / 40) });
+  for (let i = 0; i <= 40; i++) curve.push({ x: i / 40, y: Math.max(0, evalPoly(coef, i / 40)) });
   const all = curve.map((q) => q.y);
   let lo = Math.min(0, ...all);
   let hi = Math.max(1, ...all);
