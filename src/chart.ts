@@ -217,3 +217,47 @@ export function fnChart(host: HTMLElement, coef: Poly, name: string, xTitle: str
   svg.appendChild(xt);
   host.appendChild(svg);
 }
+
+export function radarChart(host: HTMLElement, labels: string[], values: number[], base?: number[]): void {
+  host.innerHTML = '';
+  const W = Math.max(280, host.clientWidth || 600);
+  const H = W < 520 ? 340 : 390;
+  const cx = W / 2;
+  const cy = H / 2 + 5;
+  const radius = Math.min(W * 0.34, H * 0.38);
+  const n = labels.length;
+  const point = (i: number, value: number): [number, number] => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    const r = radius * Math.max(0, Math.min(1, value));
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Лепестковая диаграмма нормированных значений переменных системы' });
+  for (const level of [0.25, 0.5, 0.75, 1]) {
+    const pts = labels.map((_, i) => point(i, level).map((v) => v.toFixed(1)).join(',')).join(' ');
+    svg.appendChild(svgEl('polygon', { points: pts, fill: 'none', stroke: 'var(--grid)', 'stroke-width': 1 }));
+    const t = svgEl('text', { x: cx + 4, y: cy - radius * level - 3, 'text-anchor': 'start' });
+    t.textContent = String(level).replace('.', ',');
+    svg.appendChild(t);
+  }
+  labels.forEach((label, i) => {
+    const [x, y] = point(i, 1);
+    svg.appendChild(svgEl('line', { x1: cx, y1: cy, x2: x, y2: y, stroke: 'var(--grid)', 'stroke-width': 1 }));
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    const lx = cx + (radius + 22) * Math.cos(a);
+    const ly = cy + (radius + 22) * Math.sin(a) + 4;
+    const text = svgEl('text', { x: lx, y: ly, 'text-anchor': Math.cos(a) > 0.25 ? 'start' : Math.cos(a) < -0.25 ? 'end' : 'middle', class: 'radar-label' });
+    text.textContent = label;
+    svg.appendChild(text);
+  });
+  const polygon = (vals: number[], fill: string, stroke: string, opacity: number, dash = ''): void => {
+    const pts = vals.map((v, i) => point(i, v).map((q) => q.toFixed(1)).join(',')).join(' ');
+    svg.appendChild(svgEl('polygon', { points: pts, fill, 'fill-opacity': opacity, stroke, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-dasharray': dash }));
+    vals.forEach((v, i) => {
+      const [x, y] = point(i, v);
+      svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 3.5, fill: stroke, stroke: 'var(--surface)', 'stroke-width': 1.5 }));
+    });
+  };
+  if (base) polygon(base, 'transparent', 'var(--muted)', 0, '5 4');
+  polygon(values, 'var(--accent)', 'var(--accent)', 0.22);
+  host.appendChild(svg);
+}

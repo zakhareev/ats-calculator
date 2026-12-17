@@ -2,7 +2,7 @@ import './style.css';
 import { defaults, randomParams, solve, FUNCS, N_FUNCS, X0_RANGE, clampX0, type Params } from './model';
 import { VAR, FAC, PRESETS, sub, type Item } from './data';
 import { $, el, esc, f2 } from './dom';
-import { lineChart, fnChart } from './chart';
+import { lineChart, fnChart, radarChart } from './chart';
 
 let P: Params = defaults();
 const START_YEAR = 2011;
@@ -262,6 +262,8 @@ function render(): void {
       `<div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div>${same ? '' : `<div class="bm" style="left:calc(${bp.toFixed(1)}% - 1px)"></div>`}</div>` +
       `<div class="val">${f2(val)}</div></div>`;
   }).join('');
+
+  radarChart($('chartRadar'), VAR.map((v) => v.s), cur.rows[yi], same ? undefined : bas.rows[yi]);
 
   renderFunctions();
 
