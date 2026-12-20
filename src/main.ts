@@ -310,9 +310,6 @@ function render(): void {
       `<div class="val">${f2(val)}</div></div>`;
   }).join('');
 
-  renderEqDefs();
-  renderRadars(cur.rows, years);
-
   renderFunctions();
 
   const th = '<caption class="note" style="text-align:left;caption-side:top;padding:0 0 6px">Нормированные значения переменных по годам</caption><thead><tr><th scope="col">Год</th>' +
