@@ -1,6 +1,6 @@
 import './style.css';
 import { defaults, randomParams, solve, FUNCS, N_FUNCS, X0_RANGE, clampX0, type Params } from './model';
-import { VAR, FAC, PRESETS, sub, type Item } from './data';
+import { VAR, FAC, PRESETS, EQUATIONS, eqLhs, sub, type Item } from './data';
 import { $, el, esc, f2 } from './dom';
 import { lineChart, fnChart, radarChart } from './chart';
 
@@ -18,8 +18,9 @@ interface Inputs {
   x0: Array<[HTMLInputElement, HTMLOutputElement]>;
   coef: HTMLInputElement[][];
   k: HTMLInputElement[];
+  lim: HTMLInputElement[];
 }
-const inputs = { f: [], x0: [], coef: [], k: [] } as unknown as Inputs;
+const inputs = { f: [], x0: [], coef: [], k: [], lim: [] } as unknown as Inputs;
 
 const col = (i: number): string => `var(--s${i + 1})`;
 const num = (v: number): string => String(Math.round(v * 1e6) / 1e6);
@@ -82,7 +83,7 @@ function buildControls(): void {
   });
 
   const cx = $('ctlX0');
-  cx.appendChild(el('p', { class: 'note' }, `Значения переменных в первый год (${START_YEAR}).`));
+  cx.appendChild(el('p', { class: 'note' }, `Значения переменных в первый год (${START_YEAR}), в нормированной шкале, строго внутри границ: от ${f2(X0_RANGE[0])} до ${f2(X0_RANGE[1])}.`));
   VAR.forEach((v, i) => {
     const wrap = el('div', { class: 'sl-wrap' });
     wrap.appendChild(el('label', { for: `x0r${i}`, title: v.full }, `<b>${v.s}</b> ${esc(v.short)}`));
@@ -101,6 +102,18 @@ function buildControls(): void {
     wrap.appendChild(line);
     cx.appendChild(wrap);
     inputs.x0.push([r, o]);
+  });
+
+  const cl = $('ctlLim');
+  cl.appendChild(el('p', { class: 'note' }, 'Допустимое (предельное) значение каждой характеристики на лепестковой диаграмме, в нормированной шкале от 0 до 1. Если расчётное значение больше предела, точка на диаграмме отмечается красным.'));
+  VAR.forEach((v, i) => {
+    const row = el('div', { class: 'row4' });
+    row.appendChild(el('label', { title: v.full }, `<b>X${sub(i + 1)}*</b><small>${esc(v.short)}</small>`));
+    const il = numInput(`lim${i}`, P.limits[i], '0', '1', '0.05', (val) => { P.limits[i] = val; });
+    il.setAttribute('aria-label', `Предельное значение ${v.s}`);
+    row.appendChild(il);
+    cl.appendChild(row);
+    inputs.lim.push(il);
   });
 
   const ck = $('ctlK');
@@ -151,6 +164,7 @@ function syncInputs(): void {
   P.x0.forEach((v, i) => { inputs.x0[i][0].value = String(v); inputs.x0[i][1].textContent = f2(v); });
   P.coef.forEach((c, k) => { for (let d = 0; d < 4; d++) inputs.coef[k][d].value = num(c[d]); });
   P.k.forEach((v, j) => { inputs.k[j].value = num(v); });
+  P.limits.forEach((v, i) => { inputs.lim[i].value = num(v); });
 }
 
 function markPreset(): void {
@@ -165,7 +179,7 @@ function buildPresets(): void {
   for (const pr of PRESETS) {
     const b = el('button', { class: 'chip', type: 'button', 'data-id': pr.id, 'aria-pressed': pr.id === activePreset ? 'true' : 'false' }, esc(pr.name));
     b.addEventListener('click', () => {
-      const keep = { x0: P.x0, factors: P.factors, coef: P.coef, k: P.k };
+      const keep = { x0: P.x0, factors: P.factors, coef: P.coef, k: P.k, limits: P.limits };
       P = Object.assign(defaults(), keep);
       pr.set(P);
       activePreset = pr.id;
@@ -191,7 +205,7 @@ function buildLegend(host: HTMLElement, items: Item[], sel: number[]): void {
     host.appendChild(b);
   });
 }
- 
+
 function renderFunctions(): void {
   const c = P.coef[fnIdx];
   const meta = FUNCS[fnIdx];
@@ -210,9 +224,42 @@ function renderFunctions(): void {
   $('fnTbl').innerHTML = head + body;
 }
 
+function buildEquations(): void {
+  $('eqList').innerHTML = EQUATIONS.map((e) =>
+    `<div class="eq"><div class="lhs">${eqLhs(e.target)}</div><div class="rhs">${e.lines.map((l) => `<div>${l}</div>`).join('')}</div></div>`).join('');
+  $('eqLeg').innerHTML = VAR.map((v) => `<span><i>X</i><sub>${v.s.slice(1)}</sub> — ${esc(v.short)}</span>`).join('') +
+    FAC.map((f) => `<span><i>${f.s}</i> — ${esc(f.short)}</span>`).join('');
+}
+
+function renderEqDefs(): void {
+  $('eqDefs').innerHTML =
+    '<p><b>Функции влияния</b> — полиномы третьей степени от значения переменной-аргумента, номер k = 1…36:</p>' +
+    '<p class="m"><i>f</i><sub>k</sub>(<i>X</i>) = c<sub>3</sub>·<i>X</i>³ + c<sub>2</sub>·<i>X</i>² + c<sub>1</sub>·<i>X</i> + c<sub>0</sub></p>' +
+    '<p><b>Внешние факторы</b> — полиномы времени (t от 0 в 2011 году до 1 в 2021 году), <i>F</i> — одно из <i>Price</i>, <i>For</i>, <i>Dol</i>, <i>Covid</i>, <i>Law</i>:</p>' +
+    '<p class="m"><i>F</i>(t) = c<sub>2</sub>·t² + c<sub>1</sub>·t + c<sub>0</sub></p>';
+}
+
+function renderRadars(rows: number[][], years: string[]): void {
+  const host = $('radars');
+  host.innerHTML = '';
+  const last = rows.length - 1;
+  for (let j = 0; j <= 5; j++) {
+    const idx = Math.round((j * last) / 5);
+    const card = el('div', { class: 'rcard' });
+    const t = idx / last;
+    card.appendChild(el('h4', {}, `t = ${f2(t)} · ${years[idx]}`));
+    const cnt = el('p', {});
+    const holder = el('div', {});
+    card.append(cnt, holder);
+    host.appendChild(card);
+    const over = radarChart(holder, { values: rows[idx], limits: P.limits, aria: `Лепестковая диаграмма характеристик системы, ${years[idx]} год` });
+    cnt.textContent = `Выше допустимого порога: ${over} из ${rows[idx].length}`;
+  }
+}
+
 function render(): void {
   pending = false;
-  const base = Object.assign(defaults(), { x0: P.x0, factors: P.factors, coef: P.coef, k: P.k });
+  const base = Object.assign(defaults(), { x0: P.x0, factors: P.factors, coef: P.coef, k: P.k, limits: P.limits });
   const cur = solve(P);
   const bas = solve(base);
   const same = JSON.stringify(cur.rows) === JSON.stringify(bas.rows);
@@ -263,8 +310,6 @@ function render(): void {
       `<div class="val">${f2(val)}</div></div>`;
   }).join('');
 
-  radarChart($('chartRadar'), VAR.map((v) => v.s), cur.rows[yi], same ? undefined : bas.rows[yi]);
-
   renderFunctions();
 
   const th = '<caption class="note" style="text-align:left;caption-side:top;padding:0 0 6px">Нормированные значения переменных по годам</caption><thead><tr><th scope="col">Год</th>' +
@@ -301,6 +346,7 @@ $('yearSel').addEventListener('input', function (this: HTMLElement) {
 });
 
 buildControls();
+buildEquations();
 buildPresets();
 syncInputs();
 render();

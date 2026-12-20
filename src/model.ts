@@ -9,6 +9,7 @@ export interface Params {
   scale: number[];
   coef: Poly[];
   k: number[];
+  limits: number[];
   years: number;
   substeps: number;
 }
@@ -54,13 +55,13 @@ const WEAK_FUNCS = [8, 9, 20, 21, 35, 36];
 const MID_FUNCS = [1, 2, 33, 34];
 
 export function defaultPoly(k: number): Poly {
-  const n = k - 1;
   if (STRONG_FUNCS.includes(k)) return [...STRONG];
   if (WEAK_FUNCS.includes(k)) return [...WEAK];
   if (MID_FUNCS.includes(k)) return [...MID];
-  return [0.25 + 0.03 * ((n * 5) % 7), 0.15 + 0.07 * ((n * 3) % 7), 0, 0];
+  return [0.4, 0.3, 0, 0];
 }
 
+export const DEFAULT_LIMIT = 0.7;
 export const DEFAULT_X0: readonly number[] = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
 
 export function defaults(): Params {
@@ -70,6 +71,7 @@ export function defaults(): Params {
     scale: [1, 1, 1, 1, 1],
     coef: Array.from({ length: N_FUNCS }, (_, i) => defaultPoly(i + 1)),
     k: [1, 1, 1],
+    limits: Array.from({ length: N_VARS }, () => DEFAULT_LIMIT),
     years: 10,
     substeps: 10
   };
@@ -151,7 +153,8 @@ export const RANDOM_RANGES = {
   factor: [[0.2, 1], [-0.1, 1], [0, 0.5]] as Range[],
   scale: [0.5, 1.5] as Range,
   coef: [[0.1, 0.5], [0, 0.5], [-0.05, 0.2], [-0.05, 0.05]] as Range[],
-  k: [0.5, 1.5] as Range
+  k: [0.5, 1.5] as Range,
+  limit: [0.4, 0.9] as Range
 };
 
 export function randomParams(rnd: () => number = Math.random): Params {
@@ -163,6 +166,7 @@ export function randomParams(rnd: () => number = Math.random): Params {
     factors: Array.from({ length: N_FACTORS }, () => R.factor.map(r) as Quad),
     scale: Array.from({ length: N_FACTORS }, () => r(R.scale)),
     coef: Array.from({ length: N_FUNCS }, () => R.coef.map(r) as Poly),
-    k: Array.from({ length: 3 }, () => r(R.k))
+    k: Array.from({ length: 3 }, () => r(R.k)),
+    limits: Array.from({ length: N_VARS }, () => r(R.limit))
   };
 }

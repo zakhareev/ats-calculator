@@ -1,4 +1,5 @@
 import { el, f2 } from './dom';
+import { sub } from './data';
 import { evalPoly, type Poly } from './model';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -218,6 +219,49 @@ export function fnChart(host: HTMLElement, coef: Poly, name: string, xTitle: str
   host.appendChild(svg);
 }
 
+export interface RadarOpts { values: number[]; limits: number[]; aria: string }
+
+export function radarChart(host: HTMLElement, o: RadarOpts): number {
+  host.innerHTML = '';
+  const n = o.values.length;
+  const S = 300;
+  const C = S / 2;
+  const R = 96;
+  const ang = (i: number): number => -Math.PI / 2 + (i * 2 * Math.PI) / n;
+  const pt = (i: number, v: number): [number, number] => [C + R * Math.max(0, Math.min(1, v)) * Math.cos(ang(i)), C + R * Math.max(0, Math.min(1, v)) * Math.sin(ang(i))];
+  const poly = (vals: number[]): string => vals.map((v, i) => pt(i, v).map((q) => q.toFixed(1)).join(',')).join(' ');
+  const svg = svgEl('svg', { viewBox: `0 0 ${S} ${S}`, role: 'img', 'aria-label': o.aria, class: 'radar' });
+  for (const r of [0.2, 0.4, 0.6, 0.8, 1]) {
+    svg.appendChild(svgEl('polygon', { points: poly(Array.from({ length: n }, () => r)), class: 'ring' }));
+    const t = svgEl('text', { x: C + 3, y: C - R * r - 2, class: 'rt' });
+    t.textContent = String(r).replace('.', ',');
+    svg.appendChild(t);
+  }
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pt(i, 1);
+    svg.appendChild(svgEl('line', { x1: C, y1: C, x2: x.toFixed(1), y2: y.toFixed(1), class: 'spoke' }));
+    const lx = C + (R + 17) * Math.cos(ang(i));
+    const ly = C + (R + 17) * Math.sin(ang(i));
+    const t = svgEl('text', { x: lx.toFixed(1), y: (ly + 4).toFixed(1), 'text-anchor': 'middle', class: 'rl' });
+    t.textContent = `X${sub(i + 1)}`;
+    svg.appendChild(t);
+  }
+  svg.appendChild(svgEl('polygon', { points: poly(o.limits), class: 'lim' }));
+  o.limits.forEach((v, i) => {
+    const [x, y] = pt(i, v);
+    svg.appendChild(svgEl('rect', { x: (x - 2.5).toFixed(1), y: (y - 2.5).toFixed(1), width: 5, height: 5, class: 'limdot' }));
+  });
+  svg.appendChild(svgEl('polygon', { points: poly(o.values), class: 'act' }));
+  let over = 0;
+  o.values.forEach((v, i) => {
+    const [x, y] = pt(i, v);
+    const bad = v > o.limits[i];
+    if (bad) over++;
+    svg.appendChild(svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: bad ? 4.5 : 3, class: bad ? 'over' : 'actdot' }));
+  });
+  host.appendChild(svg);
+  return over;
+=======
 export function radarChart(host: HTMLElement, labels: string[], values: number[], base?: number[]): void {
   host.innerHTML = '';
   const W = Math.max(280, host.clientWidth || 600);
