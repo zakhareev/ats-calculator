@@ -69,35 +69,6 @@
         <div id="slice"></div>
       </section>
 
-      <section class="card" aria-labelledby="h-system">
-        <div class="card-head">
-          <h2 id="h-system">Система уравнений модели</h2>
-          <p>Правая часть каждого уравнения зависит от состояния переменных и внешних факторов</p>
-        </div>
-        <div class="equations" role="group" aria-label="Система из десяти дифференциальных уравнений">
-          <div><i>dX<sub>проис</sub>/dt</i> = (Price + For + Dol) f<sub>1</sub>(X<sub>стар</sub>) f<sub>2</sub>(X<sub>наруш</sub>) − (Covid + Law) f<sub>3</sub>(X<sub>нов</sub>) f<sub>4</sub>(X<sub>трен</sub>) f<sub>5</sub>(X<sub>контр</sub>)</div>
-          <div><i>dX<sub>стар</sub>/dt</i> = Dol f<sub>6</sub>(X<sub>проис</sub>) f<sub>7</sub>(X<sub>тех</sub>) − f<sub>8</sub>(X<sub>бил</sub>) f<sub>9</sub>(X<sub>нов</sub>)</div>
-          <div><i>dX<sub>наруш</sub>/dt</i> = For f<sub>10</sub>(X<sub>проис</sub>) f<sub>11</sub>(X<sub>чел</sub>) f<sub>12</sub>(X<sub>повт</sub>) − Law f<sub>13</sub>(X<sub>трен</sub>)</div>
-          <div><i>dX<sub>бил</sub>/dt</i> = −(Price + Dol + Covid) f<sub>14</sub>(X<sub>проис</sub>)</div>
-          <div><i>dX<sub>чел</sub>/dt</i> = For f<sub>15</sub>(X<sub>наруш</sub>) f<sub>16</sub>(X<sub>повт</sub>) − Law f<sub>17</sub>(X<sub>трен</sub>)</div>
-          <div><i>dX<sub>тех</sub>/dt</i> = Price f<sub>18</sub>(X<sub>стар</sub>) f<sub>19</sub>(X<sub>повт</sub>) − Law f<sub>20</sub>(X<sub>нов</sub>) f<sub>21</sub>(X<sub>контр</sub>)</div>
-          <div><i>dX<sub>нов</sub>/dt</i> = Law f<sub>22</sub>(X<sub>бил</sub>) f<sub>23</sub>(X<sub>тех</sub>) f<sub>24</sub>(X<sub>контр</sub>) f<sub>25</sub>(X<sub>повт</sub>) − k<sub>1</sub>(Price + Dol + Covid)</div>
-          <div><i>dX<sub>трен</sub>/dt</i> = k<sub>2</sub>Law − Covid f<sub>26</sub>(X<sub>проис</sub>) f<sub>27</sub>(X<sub>наруш</sub>) f<sub>28</sub>(X<sub>чел</sub>) f<sub>29</sub>(X<sub>повт</sub>)</div>
-          <div><i>dX<sub>контр</sub>/dt</i> = k<sub>3</sub>Law − f<sub>30</sub>(X<sub>проис</sub>) f<sub>31</sub>(X<sub>тех</sub>) f<sub>32</sub>(X<sub>повт</sub>)</div>
-          <div><i>dX<sub>повт</sub>/dt</i> = Price f<sub>33</sub>(X<sub>чел</sub>) f<sub>34</sub>(X<sub>тех</sub>) − f<sub>35</sub>(X<sub>трен</sub>) f<sub>36</sub>(X<sub>контр</sub>)</div>
-        </div>
-        <p class="note">Для краткости аргумент t опущен: все Price, For, Dol, Covid, Law и X зависят от времени, а f<sub>k</sub> применяется к указанной переменной в момент t. Внешние факторы и переменные нормированы; X лежат в диапазоне от 0 до 1. В расчёте правая часть дополнительно умножается на (1 − X), если она положительна, и на X, если отрицательна.</p>
-      </section>
-
-      <section class="card" aria-labelledby="h-radar">
-        <div class="card-head">
-          <h2 id="h-radar">Общая система</h2>
-          <p>Лепестковая диаграмма переменных в выбранный год (шкала 0–1)</p>
-        </div>
-        <div class="chart radar-chart" id="chartRadar"></div>
-        <p class="note">Каждый луч — переменная модели. Пунктир показывает базовый сценарий, заливка — текущий сценарий.</p>
-      </section>
-
       <section class="card" aria-labelledby="h-fn">
         <div class="card-head">
           <h2 id="h-fn">Функции влияния f₁–f₃₆</h2>
