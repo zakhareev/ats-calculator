@@ -151,3 +151,41 @@ select { background: var(--surface); border: 1px solid var(--line); border-radiu
 .row4 > label small { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .row4.head { font-size: 12px; color: var(--muted); }
 .row4.head span { text-align: right; }
+
+.eqs { display: grid; gap: 2px; margin: 0; font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-size: 17px; }
+.eq { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 0 8px; padding: 6px 8px; border-radius: 6px; line-height: 1.5; }
+.eq:nth-child(odd) { background: var(--surface-2); }
+.eq .lhs { text-align: right; white-space: nowrap; }
+.eq .rhs > div + div { padding-left: 1.2em; }
+.eq sub { font-size: 0.68em; line-height: 0; font-style: normal; }
+.eq .fr { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.15; margin-right: 4px; }
+.eq .fr > span:first-child { border-bottom: 1px solid var(--ink); padding: 0 3px; }
+.eqdefs { margin: 12px 0 0; padding: 10px 12px; background: var(--accent-soft); border-radius: 8px; font-size: 14px; }
+.eqdefs p { margin: 0 0 4px; }
+.eqdefs .m { margin: 2px 0 8px 14px; font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-size: 16px; }
+.eqdefs sub { font-size: 0.7em; line-height: 0; }
+.eqleg { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2px 16px; margin: 10px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.eqleg sub { font-size: 0.7em; line-height: 0; }
+.eqnote { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.eqnote summary { cursor: pointer; color: var(--accent); }
+.eqnote ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 3px; }
+@media (max-width: 640px) { .eq { grid-template-columns: 1fr; } .eq .lhs { text-align: left; } .eqs { font-size: 15.5px; } }
+.radars { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin-top: 10px; }
+.rcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 6px 8px; text-align: center; background: var(--surface); }
+.rcard h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.rcard p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.rleg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
+.rleg i { display: inline-block; width: 14px; height: 10px; margin-right: 6px; border: 1.5px solid; vertical-align: -1px; }
+.rleg .a { border-color: var(--accent); background: rgba(28, 92, 171, .15); }
+.rleg .r { border-color: var(--bad); background: rgba(179, 42, 42, .12); }
+.rleg .o { width: 10px; border-radius: 50%; background: var(--bad); border-color: var(--bad); }
+.radar { width: 100%; max-width: 330px; height: auto; display: block; margin: 0 auto; }
+.radar .ring { fill: none; stroke: var(--line); stroke-width: 1; }
+.radar .spoke { stroke: var(--grid); stroke-width: 1; }
+.radar .rt { font-family: var(--font-mono); font-size: 8px; fill: var(--muted); }
+.radar .rl { font-family: var(--font-body); font-size: 11.5px; font-weight: 600; fill: var(--ink); }
+.radar .lim { fill: rgba(179, 42, 42, .12); stroke: var(--bad); stroke-width: 1.6; }
+.radar .limdot { fill: var(--bad); }
+.radar .act { fill: rgba(28, 92, 171, .15); stroke: var(--accent); stroke-width: 2; }
+.radar .actdot { fill: var(--accent); }
+.radar .over { fill: var(--bad); stroke: #fff; stroke-width: 1.2; }

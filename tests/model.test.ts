@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaults, solve, makeRhs, evalPoly, factorNorms, factorsAt, FUNCS, N_FUNCS, N_VARS, randomParams, RANDOM_RANGES, X0_RANGE } from '../src/model';
+import { EQUATIONS, VAR } from '../src/data';
 
 describe('структура модели', () => {
   it('содержит 36 функций влияния и 10 переменных', () => {
@@ -161,5 +162,30 @@ describe('решение', () => {
     const ra = solve(a).rows[10];
     const rb = solve(b).rows[10];
     expect(Math.max(...ra.map((v, i) => Math.abs(v - rb[i])))).toBeLessThan(5e-3);
+  });
+});
+
+describe('общая система уравнений в интерфейсе', () => {
+  it('десять уравнений, функции и аргументы совпадают с FUNCS', () => {
+    expect(EQUATIONS).toHaveLength(N_VARS);
+    EQUATIONS.forEach((e, i) => {
+      expect(e.target).toBe(i);
+      const text = e.lines.join(' ');
+      const found = [...text.matchAll(/<i>f<\/i><sub>(\d+)<\/sub>\(<i>X<\/i><sub>([^<]+)<\/sub>\)/g)].map((m) => [Number(m[1]), m[2]]);
+      const expected = FUNCS.map((f, k) => [k + 1, VAR[f.arg].s.slice(1), f.target] as const).filter((e2) => e2[2] === i).map((e2) => [e2[0], e2[1]]);
+      expect(found).toEqual(expected);
+    });
+  });
+});
+
+describe('лепестковые диаграммы', () => {
+  it('предельные значения заданы для каждой переменной и лежат в (0; 1)', () => {
+    expect(defaults().limits).toHaveLength(N_VARS);
+    let seed = 11;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const p of [defaults(), ...Array.from({ length: 50 }, () => randomParams(rnd))]) {
+      expect(p.limits).toHaveLength(N_VARS);
+      for (const v of p.limits) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThan(1); }
+    }
   });
 });
